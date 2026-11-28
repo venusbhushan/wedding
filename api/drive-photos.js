@@ -1,9 +1,5 @@
-const driveFolders = {
-  engagement: "1pn3KBQT1EGIyxExjsWqaQVNbyJLvOBX6",
-  haldi: "1JkjRklsRoPf2EtSMJhV0t0BUXTdK2BCS",
-  mehdi: "1o3ZoE9F4U65o6UyZAtagvkLxHSbIgyx3",
-  marriage: "1xx7HYu38Qv0YcNbRybsRGbIulWu43nTC",
-};
+const folderId = "1yOqDAH92K5EcPyMPFhWvmwG-RJlubJhy";
+
 
 export function readDrivePhotos(html) {
   if (!/<div\b[^>]*class="flip-entries"/i.test(html)) {
@@ -33,18 +29,15 @@ export default async function handler(request, response) {
     response.setHeader("Allow", "GET");
     return response.status(405).end();
   }
-  const album = new URL(request.url, "https://local").searchParams.get("album");
-  if (!Object.hasOwn(driveFolders, album)) return response.status(400).json({ error: "Choose an album." });
-
   try {
     const url = new URL("https://drive.google.com/embeddedfolderview");
-    url.searchParams.set("id", driveFolders[album]);
+    url.searchParams.set("id", folderId);
     const folder = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!folder.ok || new URL(folder.url).origin !== url.origin) throw new Error("Drive is unavailable.");
     const photos = readDrivePhotos(await folder.text());
     response.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=60");
     return response.status(200).json({ photos });
   } catch {
-    return response.status(502).json({ error: "This album couldn’t load. Try again in a moment." });
+    return response.status(502).json({ error: "Photos couldn’t load. Try again in a moment." });
   }
 }
