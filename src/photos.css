@@ -16,3 +16,11 @@ fieldset { display: grid; gap: 1rem; max-width: 30rem; min-width: 0; border: 1px
 label { display: grid; gap: .4rem; font-weight: 600; min-width: 0; }
 label input, label select { min-width: 0; }
 form p { margin: 0; }
+
+.drive-album {
+  display: block;
+  width: 100%;
+  min-height: min(65vh, 40rem);
+  border: 1px solid #a3221d;
+  background: #fff7e6;
+}

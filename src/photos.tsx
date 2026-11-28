@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import "./photos.css";
 
@@ -8,6 +7,12 @@ const albums = {
   haldi: "Haldi",
   mehdi: "Mehdi",
   marriage: "Marriage",
+};
+const driveFolders = {
+  engagement: "1pn3KBQT1EGIyxExjsWqaQVNbyJLvOBX6",
+  haldi: "1JkjRklsRoPf2EtSMJhV0t0BUXTdK2BCS",
+  mehdi: "1o3ZoE9F4U65o6UyZAtagvkLxHSbIgyx3",
+  marriage: "1xx7HYu38Qv0YcNbRybsRGbIulWu43nTC",
 };
 type Album = keyof typeof albums;
 type Page = { photos: string[]; cursor: string | null };
@@ -19,69 +24,10 @@ async function checkedJson(response: Response) {
   return data;
 }
 
-async function resizePhoto(file: File) {
-  const photo = await createImageBitmap(file);
-  try {
-    const scale = Math.min(1, 2000 / Math.max(photo.width, photo.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(photo.width * scale));
-    canvas.height = Math.max(1, Math.round(photo.height * scale));
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("This browser could not resize the photo.");
-    context.fillStyle = "#fff";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(photo, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", 0.84).split(",")[1];
-  } finally {
-    photo.close();
-  }
-}
-
-function AlbumOptions() {
-  return (Object.keys(albums) as Album[]).map(album => <option key={album} value={album}>{albums[album]}</option>);
-}
-
 function Upload() {
-  const [album, setAlbum] = useState<Album>("engagement");
-  const [status, setStatus] = useState("");
-  const [busy, setBusy] = useState(false);
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const input = form.elements.namedItem("photos") as HTMLInputElement;
-    const files = [...(input.files ?? [])];
-    const password = String(new FormData(form).get("password"));
-    let count = 0;
-    setBusy(true);
-    try {
-      for (const file of files) {
-        setStatus(`Uploading ${count + 1} of ${files.length}…`);
-        await checkedJson(await fetch(endpoint(album), {
-          method: "POST",
-          headers: { Authorization: "Bearer " + password, "Content-Type": "application/json" },
-          body: JSON.stringify({ image: await resizePhoto(file) }),
-        }));
-        count++;
-      }
-      input.value = "";
-      setStatus(`Uploaded ${count} ${count === 1 ? "photo" : "photos"}.`);
-    } catch (error) {
-      const remaining = new DataTransfer();
-      files.slice(count).forEach(file => remaining.items.add(file));
-      input.files = remaining.files;
-      setStatus(`${count} uploaded. ${error instanceof Error ? error.message : "Upload failed."}`);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return <main><a href="/photos/">← Wedding photos</a><h1>Upload photos</h1>
-    <form onSubmit={submit}><fieldset disabled={busy}>
-      <label>Album<select value={album} onChange={event => setAlbum(event.target.value as Album)}><AlbumOptions/></select></label>
-      <label>Upload password<input name="password" type="password" required autoComplete="current-password"/></label>
-      <label>Photos<input name="photos" type="file" accept="image/jpeg,image/png,image/webp,image/avif" required multiple/></label>
-      <p>Photos are resized for the gallery and become public when uploaded.</p>
-      <button type="submit">{busy ? "Uploading…" : "Upload photos"}</button>
-    </fieldset></form><p role="status">{status}</p>
+  return <main><a href="/photos/">← Wedding photos</a><h1>Add wedding photos</h1>
+    <p>Upload your photos to the matching event folder in Google Drive.</p>
+    <a href="https://drive.google.com/drive/folders/1FLwXDy7pZF3isU3BT-ihHo0_4f5Wrz_r">Open SelfWedding in Google Drive ↗</a>
   </main>;
 }
 
@@ -91,6 +37,12 @@ function Gallery() {
     <nav aria-label="Albums">{(Object.keys(albums) as Album[]).map(key =>
       <button key={key} aria-pressed={key === album} onClick={() => setAlbum(key)}>{albums[key]}</button>)}
     </nav>
+    <section aria-label={albums[album]}>
+      <p><a href={"https://drive.google.com/drive/folders/" + driveFolders[album]}
+        target="_blank" rel="noreferrer">Open {albums[album]} in Google Drive ↗</a></p>
+      <iframe className="drive-album" key={album} title={albums[album] + " photo album"}
+        src={"https://drive.google.com/embeddedfolderview?id=" + driveFolders[album] + "#grid"}/>
+    </section>
     <AlbumGrid key={album} album={album}/>
   </main>;
 }
@@ -121,12 +73,15 @@ function AlbumGrid({ album }: { album: Album }) {
     return () => controller.abort();
   }, [album]);
 
-  return <section aria-label={albums[album]}>
+  if (!page.photos.length) return null;
+
+  return <section aria-label="Previously uploaded photos">
+    <h2>Previously uploaded photos</h2>
     <div className="photo-grid">{page.photos.map((photo, index) => {
       const url = endpoint(album) + "&photo=" + photo;
       return <a key={photo} href={url}><img src={url} alt={albums[album] + " photo " + (index + 1)} loading="lazy"/></a>;
     })}</div>
-    {!busy && !error && !page.photos.length && <p>No photos in this album yet.</p>}
+
     {busy && <p role="status">Loading photos…</p>}
     {error && <p role="alert">{error}</p>}
     {(page.cursor || error) && <button disabled={busy} onClick={() => void load(page.cursor)}>{error ? "Try again" : "More photos"}</button>}
