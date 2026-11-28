@@ -12,8 +12,8 @@ async function loadJson<T>(url: string, signal?: AbortSignal): Promise<T> {
 
 function Upload() {
   return <main><a href="/photos/">← Wedding photos</a><h1>Add wedding photos</h1>
-    <p>Add photos directly to personalmarriage in Google Drive.</p>
-    <a href="https://drive.google.com/drive/folders/1yOqDAH92K5EcPyMPFhWvmwG-RJlubJhy">Open personalmarriage in Google Drive ↗</a>
+    <p>Add photos directly to SelfWedding in Google Drive.</p>
+    <a href="https://drive.google.com/drive/folders/1FLwXDy7pZF3isU3BT-ihHo0_4f5Wrz_r">Open SelfWedding in Google Drive ↗</a>
   </main>;
 }
 
