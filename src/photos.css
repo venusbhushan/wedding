@@ -54,3 +54,21 @@ nav button:not([aria-pressed="true"]):hover { background: #edd9b1; }
 @media (prefers-reduced-motion: reduce) {
   .photo-tile img { transition: none; }
 }
+
+.viewer-actions { display: flex; align-items: center; gap: .45rem; }
+.viewer-save { position: relative; }
+.viewer-save-status:not(:empty) {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + .4rem);
+  right: 0;
+  width: min(13rem, 55vw);
+  padding: .5rem .65rem;
+  font-size: .85rem;
+  background: #fff4db;
+  color: #1e1714;
+}
+@media (max-width: 360px) {
+  .viewer-header { gap: .45rem; }
+  .viewer-header button { padding-inline: .45rem; font-size: .875rem; }
+}

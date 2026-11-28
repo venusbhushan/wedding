@@ -114,6 +114,87 @@ function AlbumGrid({ album }: { album: Album }) {
   </section>;
 }
 
+const photoExtensions: Record<string, string> = {
+  "image/avif": "avif",
+  "image/gif": "gif",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+};
+
+async function loadSaveFile(photo: Photo, filename: string, signal: AbortSignal) {
+  const source = new URL(photo.full, window.location.origin);
+  if (source.origin === "https://drive.google.com" && source.pathname === "/thumbnail") {
+    // The Google image host supports browser CORS directly. The Drive redirect does not.
+    const image = new URL("https://lh3.googleusercontent.com/d/" + encodeURIComponent(photo.id) + "=w2000");
+    const resourceKey = source.searchParams.get("resourcekey");
+    if (resourceKey) image.searchParams.set("resourcekey", resourceKey);
+    source.href = image.href;
+  }
+  const response = await fetch(source, { signal, credentials: "same-origin" });
+  if (!response.ok) throw new Error("Couldn’t load this photo.");
+  const blob = await response.blob();
+  const extension = photoExtensions[blob.type];
+  if (!extension || !blob.size) throw new Error("This photo format can’t be saved.");
+  return new File([blob], filename + "." + extension, { type: blob.type });
+}
+
+function downloadPhoto(file: File) {
+  const url = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = file.name;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
+function SavePhoto({ photo, filename }: { photo: Photo; filename: string }) {
+  const request = useRef<AbortController | null>(null);
+  const [ready, setReady] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => () => request.current?.abort(), []);
+
+  async function save() {
+    const controller = new AbortController();
+    request.current = controller;
+    setBusy(true);
+    setMessage("");
+    try {
+      const file = ready ?? await loadSaveFile(photo, filename, controller.signal);
+      if (controller.signal.aborted) return;
+      const data = { files: [file] };
+      if (navigator.share && navigator.canShare?.(data)) {
+        setReady(file);
+        if (!ready && navigator.userActivation?.isActive === false) {
+          setMessage("Photo ready. Tap Save photo again to open sharing options.");
+          return;
+        }
+        try {
+          await navigator.share(data);
+          return;
+        } catch (error) {
+          if (error instanceof DOMException && error.name === "AbortError") return;
+        }
+      }
+      if (!controller.signal.aborted) {
+        downloadPhoto(file);
+        setMessage("Download started.");
+      }
+    } catch {
+      if (!controller.signal.aborted) setMessage("Couldn’t save the photo. Try again.");
+    } finally {
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+
+  return <div className="viewer-save">
+    <button type="button" disabled={busy} onClick={() => void save()}>{busy ? "Preparing…" : "Save photo"}</button>
+    <span className="viewer-save-status" role="status">{message}</span>
+  </div>;
+}
+
 function PhotoViewer({ album, photos, selected, onSelect, onClose }: {
   album: Album;
   photos: Photo[];
@@ -146,7 +227,10 @@ function PhotoViewer({ album, photos, selected, onSelect, onClose }: {
     }}>
     <header className="viewer-header">
       <h2 id="viewer-title">{albums[album]}</h2>
-      <button type="button" autoFocus aria-label="Close photo viewer" onClick={() => dialog.current?.close()}>Close <span aria-hidden="true">×</span></button>
+      <div className="viewer-actions">
+        <SavePhoto key={photo.id} photo={photo} filename={`Payal-and-Venus-${albums[album]}-${position}`}/>
+        <button type="button" autoFocus aria-label="Close photo viewer" onClick={() => dialog.current?.close()}>Close <span aria-hidden="true">×</span></button>
+      </div>
     </header>
     <div className="viewer-image"
       onTouchStart={event => { touchStart.current = event.touches.length === 1 ? event.touches[0].clientX : null; }}
