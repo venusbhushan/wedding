@@ -162,7 +162,7 @@ function Hero({greeting}: {greeting: ReturnType<typeof useLocalInvitation>}) {
    <nav aria-label="Main navigation">
     <a href="#celebrations">The details <span aria-hidden="true">↘</span></a>
     <a href="#travel">Getting here <Arrow/></a>
-    <a className="portrait-cover-gallery" href="/photos/">Wedding photos <Arrow/></a>
+    <a className="portrait-cover-gallery" href="/photos/"><span className="portrait-gallery-icon" aria-hidden="true"/>Photos</a>
    </nav>
   </header>
   <div className="portrait-cover-names">

@@ -53,9 +53,33 @@
 }
 .portrait-cover-nav a:hover { text-decoration: underline; }
 .portrait-cover-nav .portrait-cover-gallery {
- padding-inline: clamp(9px, 1.4vw, 18px);
- background: #f7eed1;
- color: #56241b;
+ gap: 9px;
+ padding-inline: clamp(10px, 1.45vw, 18px);
+ border: 1px solid #e4b68f9e;
+ border-radius: 2px;
+ background: #21130ed9;
+ color: #ffedd6;
+}
+.portrait-cover-nav .portrait-cover-gallery:hover {
+ background: #ffe0bf;
+ border-color: #ffe0bf;
+ color: #51291d;
+ text-decoration: none;
+}
+.portrait-gallery-icon {
+ box-sizing: border-box;
+ position: relative;
+ flex: 0 0 12px;
+ height: 10px;
+ margin: 2px 2px 0 0;
+ border: 1px solid currentColor;
+}
+.portrait-gallery-icon::after {
+ content: "";
+ position: absolute;
+ inset: -4px -4px 2px 2px;
+ border-top: 1px solid currentColor;
+ border-right: 1px solid currentColor;
 }
 .portrait-cover-names {
  margin-top: auto;
