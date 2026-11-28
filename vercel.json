@@ -1,5 +1,7 @@
 {
  "rewrites": [
+  {"source": "/photos", "destination": "/photos/index.html"},
+  {"source": "/photos/upload", "destination": "/photos/index.html"},
   {"source": "/guests", "destination": "/guests/index.html"},
   {"source": "/dashboard", "destination": "/index.html"}
  ],
