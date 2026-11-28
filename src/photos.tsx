@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./photos.css";
 
@@ -8,20 +8,26 @@ const albums = {
   mehdi: "Mehdi",
   marriage: "Marriage",
 };
-const driveFolders = {
-  engagement: "1pn3KBQT1EGIyxExjsWqaQVNbyJLvOBX6",
-  haldi: "1JkjRklsRoPf2EtSMJhV0t0BUXTdK2BCS",
-  mehdi: "1o3ZoE9F4U65o6UyZAtagvkLxHSbIgyx3",
-  marriage: "1xx7HYu38Qv0YcNbRybsRGbIulWu43nTC",
-};
 type Album = keyof typeof albums;
-type Page = { photos: string[]; cursor: string | null };
-const endpoint = (album: Album) => "/api/wedding-photos?album=" + album;
+type Photo = { id: string; preview: string; full: string };
+type LegacyPage = { photos: string[]; cursor: string | null };
 
-async function checkedJson(response: Response) {
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || "The request failed.");
-  return data;
+async function loadJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error("Couldn’t load photos. Please try again.");
+  return response.json();
+}
+
+async function loadLegacy(album: Album, cursor: string | null, signal?: AbortSignal) {
+  const endpoint = "/api/wedding-photos?album=" + album;
+  const page = await loadJson<LegacyPage>(endpoint + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""), signal);
+  return {
+    photos: page.photos.map(id => {
+      const url = endpoint + "&photo=" + encodeURIComponent(id);
+      return { id, preview: url, full: url };
+    }),
+    cursor: page.cursor,
+  };
 }
 
 function Upload() {
@@ -33,59 +39,136 @@ function Upload() {
 
 function Gallery() {
   const [album, setAlbum] = useState<Album>("engagement");
-  return <main><a href="/">← Wedding invitation</a><h1>Wedding photos</h1>
+  return <main>
+    <header className="gallery-header">
+      <a href="/">← Wedding invitation</a>
+      <h1>Wedding photos</h1>
+    </header>
     <nav aria-label="Albums">{(Object.keys(albums) as Album[]).map(key =>
-      <button key={key} aria-pressed={key === album} onClick={() => setAlbum(key)}>{albums[key]}</button>)}
+      <button type="button" key={key} aria-pressed={key === album} onClick={() => setAlbum(key)}>{albums[key]}</button>)}
     </nav>
-    <section aria-label={albums[album]}>
-      <p><a href={"https://drive.google.com/drive/folders/" + driveFolders[album]}
-        target="_blank" rel="noreferrer">Open {albums[album]} in Google Drive ↗</a></p>
-      <iframe className="drive-album" key={album} title={albums[album] + " photo album"}
-        src={"https://drive.google.com/embeddedfolderview?id=" + driveFolders[album] + "#grid"}/>
-    </section>
     <AlbumGrid key={album} album={album}/>
   </main>;
 }
 
 function AlbumGrid({ album }: { album: Album }) {
-  const [page, setPage] = useState<Page>({ photos: [], cursor: null });
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
-  const [error, setError] = useState("");
-
-  async function load(cursor: string | null, signal?: AbortSignal) {
-    setBusy(true);
-    setError("");
-    try {
-      const result: Page = await checkedJson(await fetch(endpoint(album) + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""), { signal }));
-      setPage(previous => ({ photos: cursor ? [...previous.photos, ...result.photos] : result.photos, cursor: result.cursor }));
-    } catch (failure) {
-      if (!signal?.aborted) setError(failure instanceof Error ? failure.message : "Could not load photos.");
-    } finally {
-      if (!signal?.aborted) {
-        setBusy(false);
-      }
-    }
-  }
+  const [error, setError] = useState<"album" | "more" | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [selected, setSelected] = useState<number | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    void load(null, controller.signal);
+    const { signal } = controller;
+    setBusy(true);
+    setError(null);
+    void Promise.allSettled([
+      loadJson<{ photos: Photo[] }>("/api/drive-photos?album=" + album, signal),
+      loadLegacy(album, null, signal),
+    ]).then(([drive, legacy]) => {
+      if (signal.aborted) return;
+      setPhotos([
+        ...(drive.status === "fulfilled" ? drive.value.photos : []),
+        ...(legacy.status === "fulfilled" ? legacy.value.photos : []),
+      ]);
+      setCursor(legacy.status === "fulfilled" ? legacy.value.cursor : null);
+      if (drive.status === "rejected" || legacy.status === "rejected") setError("album");
+      setBusy(false);
+    });
     return () => controller.abort();
-  }, [album]);
+  }, [album, attempt]);
 
-  if (!page.photos.length) return null;
+  async function loadMore() {
+    setBusy(true);
+    setError(null);
+    try {
+      const next = await loadLegacy(album, cursor);
+      setPhotos(current => [...current, ...next.photos]);
+      setCursor(next.cursor);
+    } catch {
+      setError("more");
+    } finally {
+      setBusy(false);
+    }
+  }
 
-  return <section aria-label="Previously uploaded photos">
-    <h2>Previously uploaded photos</h2>
-    <div className="photo-grid">{page.photos.map((photo, index) => {
-      const url = endpoint(album) + "&photo=" + photo;
-      return <a key={photo} href={url}><img src={url} alt={albums[album] + " photo " + (index + 1)} loading="lazy"/></a>;
-    })}</div>
-
+  return <section className="album" aria-labelledby="album-title">
+    <h2 id="album-title">{albums[album]}</h2>
+    <div className="photo-grid">{photos.map((photo, index) =>
+      <button type="button" className="photo-tile" key={photo.id} aria-label={`Open ${albums[album]} photo ${index + 1}`}
+        onClick={event => { event.currentTarget.focus(); setSelected(index); }}>
+        <img src={photo.preview} alt="" loading={index < 3 ? "eager" : "lazy"} decoding="async"/>
+      </button>)}
+    </div>
     {busy && <p role="status">Loading photos…</p>}
-    {error && <p role="alert">{error}</p>}
-    {(page.cursor || error) && <button disabled={busy} onClick={() => void load(page.cursor)}>{error ? "Try again" : "More photos"}</button>}
+    {!busy && !error && !photos.length && <p>No photos in this album yet.</p>}
+    {error && <p role="alert">Some photos couldn’t load.</p>}
+    {(cursor || error) && <button className="album-action" type="button" disabled={busy}
+      onClick={() => error === "album" ? setAttempt(current => current + 1) : void loadMore()}>
+      {error ? "Try again" : "More photos"}
+    </button>}
+    {selected !== null && photos[selected] && <PhotoViewer album={album} photos={photos} selected={selected}
+      onSelect={setSelected} onClose={() => setSelected(null)}/>}
   </section>;
+}
+
+function PhotoViewer({ album, photos, selected, onSelect, onClose }: {
+  album: Album;
+  photos: Photo[];
+  selected: number;
+  onSelect: (index: number) => void;
+  onClose: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const touchStart = useRef<number | null>(null);
+  const photo = photos[selected];
+  const position = selected + 1;
+
+  useEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => { if (element?.open) element.close(); };
+  }, []);
+
+  function move(offset: number) {
+    onSelect((selected + offset + photos.length) % photos.length);
+  }
+
+  return <dialog className="photo-viewer" ref={dialog} aria-labelledby="viewer-title" onClose={onClose}
+    onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}
+    onKeyDown={event => {
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        move(event.key === "ArrowLeft" ? -1 : 1);
+      }
+    }}>
+    <header className="viewer-header">
+      <h2 id="viewer-title">{albums[album]}</h2>
+      <button type="button" autoFocus aria-label="Close photo viewer" onClick={() => dialog.current?.close()}>Close <span aria-hidden="true">×</span></button>
+    </header>
+    <div className="viewer-image"
+      onTouchStart={event => { touchStart.current = event.touches.length === 1 ? event.touches[0].clientX : null; }}
+      onTouchCancel={() => { touchStart.current = null; }}
+      onTouchEnd={event => {
+        const start = touchStart.current;
+        touchStart.current = null;
+        if (start === null || event.touches.length || !event.changedTouches.length) return;
+        const delta = event.changedTouches[0].clientX - start;
+        if (Math.abs(delta) > 55) move(delta < 0 ? 1 : -1);
+      }}>
+      <img key={photo.id} src={photo.full} alt={`${albums[album]} photo ${position}`}
+        onError={event => {
+          if (event.currentTarget.src !== new URL(photo.preview, location.href).href) event.currentTarget.src = photo.preview;
+        }}/>
+    </div>
+    <footer className="viewer-controls">
+      <button type="button" aria-label="Previous photo" disabled={photos.length < 2} onClick={() => move(-1)}>←</button>
+      <p aria-live="polite">{position} / {photos.length}</p>
+      <button type="button" aria-label="Next photo" disabled={photos.length < 2} onClick={() => move(1)}>→</button>
+    </footer>
+  </dialog>;
 }
 
 const uploading = /^\/photos\/upload\/?$/.test(window.location.pathname);
