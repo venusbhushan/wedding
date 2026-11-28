@@ -41,7 +41,7 @@
  letter-spacing: .15em;
  text-transform: uppercase;
 }
-.portrait-cover-nav nav { display: flex; gap: clamp(12px, 2.6vw, 36px); }
+.portrait-cover-nav nav { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px clamp(12px, 2.6vw, 36px); }
 .portrait-cover-nav a {
  display: inline-flex;
  align-items: center;
@@ -52,6 +52,11 @@
  white-space: nowrap;
 }
 .portrait-cover-nav a:hover { text-decoration: underline; }
+.portrait-cover-nav .portrait-cover-gallery {
+ padding-inline: clamp(9px, 1.4vw, 18px);
+ background: #f7eed1;
+ color: #56241b;
+}
 .portrait-cover-names {
  margin-top: auto;
  padding-block: clamp(35px, 8vh, 88px) clamp(16px, 3.4vw, 42px);
@@ -155,7 +160,9 @@
  .portrait-cover-next { font-size: 10px; letter-spacing: .08em; }
 }
 @media (max-width: 420px) {
- .portrait-cover { padding-bottom: 68px; }
+ .portrait-cover-nav { flex-direction: column; align-items: flex-start; gap: 2px; }
+ .portrait-cover-nav p { margin-block: 4px; }
+ .portrait-cover-nav nav { justify-content: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) {
  .portrait-cover-next span { transition: none; }
