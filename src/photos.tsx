@@ -24,7 +24,7 @@ function Gallery() {
   const [album, setAlbum] = useState<Album>("Engagement");
   return <main>
     <header className="gallery-header">
-      <a href="/">← Wedding invitation</a>
+      <a className="gallery-invitation" href="/"><span aria-hidden="true">←</span> Invitation</a>
       <h1 id="photos-title">Photos</h1>
     </header>
     <nav className="photo-albums" aria-label="Photo albums">
