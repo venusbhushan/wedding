@@ -1,10 +1,7 @@
-const folderId = "1FLwXDy7pZF3isU3BT-ihHo0_4f5Wrz_r";
-const previousEventFolders = [
-  "1pn3KBQT1EGIyxExjsWqaQVNbyJLvOBX6",
-  "1JkjRklsRoPf2EtSMJhV0t0BUXTdK2BCS",
-  "1o3ZoE9F4U65o6UyZAtagvkLxHSbIgyx3",
-  "1xx7HYu38Qv0YcNbRybsRGbIulWu43nTC",
-];
+const albumFolders = {
+  engagement: "1pn3KBQT1EGIyxExjsWqaQVNbyJLvOBX6",
+  marriage: "1xx7HYu38Qv0YcNbRybsRGbIulWu43nTC",
+};
 
 export function readDrivePhotos(html) {
   if (!/<div\b[^>]*class="flip-entries"/i.test(html)) {
@@ -42,19 +39,15 @@ export default async function handler(request, response) {
     response.setHeader("Allow", "GET");
     return response.status(405).end();
   }
-  try {
-    const [root, ...previous] = await Promise.allSettled([folderId, ...previousEventFolders].map(loadFolderPhotos));
-    if (root.status === "rejected") throw root.reason;
+  const album = new URL(request.url, "https://local").searchParams.get("album") ?? "engagement";
+  if (!Object.hasOwn(albumFolders, album)) {
+    return response.status(400).json({ error: "Choose Engagement or Marriage." });
+  }
 
-    const photos = new Map(root.value.map(photo => [photo.id, photo]));
-    for (const folder of previous) {
-      if (folder.status !== "fulfilled") continue;
-      for (const photo of folder.value) {
-        if (!photos.has(photo.id)) photos.set(photo.id, photo);
-      }
-    }
+  try {
+    const photos = await loadFolderPhotos(albumFolders[album]);
     response.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=60");
-    return response.status(200).json({ photos: [...photos.values()] });
+    return response.status(200).json({ photos });
   } catch {
     return response.status(502).json({ error: "Photos couldn’t load. Try again in a moment." });
   }

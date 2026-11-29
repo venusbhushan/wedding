@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./photos.css";
 
+const albums = ["Engagement", "Marriage"] as const;
+type Album = typeof albums[number];
+
 type Photo = { id: string; preview: string; full: string };
 
 async function loadJson<T>(url: string, signal?: AbortSignal): Promise<T> {
@@ -12,22 +15,27 @@ async function loadJson<T>(url: string, signal?: AbortSignal): Promise<T> {
 
 function Upload() {
   return <main><a href="/photos/">← Wedding photos</a><h1>Add wedding photos</h1>
-    <p>Add photos directly to SelfWedding in Google Drive.</p>
+    <p>Add photos to the Engagement or Marriage folder inside SelfWedding in Google Drive.</p>
     <a href="https://drive.google.com/drive/folders/1FLwXDy7pZF3isU3BT-ihHo0_4f5Wrz_r">Open SelfWedding in Google Drive ↗</a>
   </main>;
 }
 
 function Gallery() {
+  const [album, setAlbum] = useState<Album>("Engagement");
   return <main>
     <header className="gallery-header">
       <a href="/">← Wedding invitation</a>
       <h1 id="photos-title">Photos</h1>
     </header>
-    <PhotoGrid/>
+    <nav className="photo-albums" aria-label="Photo albums">
+      {albums.map(name => <button type="button" key={name} aria-pressed={name === album}
+        onClick={() => setAlbum(name)}>{name}</button>)}
+    </nav>
+    <PhotoGrid key={album} album={album}/>
   </main>;
 }
 
-function PhotoGrid() {
+function PhotoGrid({ album }: { album: Album }) {
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState(false);
@@ -39,14 +47,14 @@ function PhotoGrid() {
     const { signal } = controller;
     setBusy(true);
     setError(false);
-    void loadJson<{ photos: Photo[] }>("/api/drive-photos", signal)
+    void loadJson<{ photos: Photo[] }>("/api/drive-photos?album=" + album.toLowerCase(), signal)
       .then(result => { if (!signal.aborted) setPhotos(result.photos); })
       .catch(() => { if (!signal.aborted) setError(true); })
       .finally(() => { if (!signal.aborted) setBusy(false); });
     return () => controller.abort();
-  }, [attempt]);
+  }, [album, attempt]);
 
-  return <section className="photo-collection" aria-labelledby="photos-title">
+  return <section className="photo-collection" aria-label={album + " photos"}>
     <div className="photo-grid">{photos.map((photo, index) =>
       <button type="button" className="photo-tile" key={photo.id} aria-label={`Open photo ${index + 1}`}
         onClick={event => { event.currentTarget.focus(); setSelected(index); }}>

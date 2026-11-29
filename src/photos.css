@@ -68,3 +68,21 @@ button { color: inherit; font: inherit; cursor: pointer; }
   .viewer-header { gap: .45rem; }
   .viewer-header button { padding-inline: .45rem; font-size: .875rem; }
 }
+
+.photo-albums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+  padding-bottom: .65rem;
+}
+.photo-albums button {
+  min-height: 44px;
+  padding: .6rem clamp(.85rem, 3vw, 1.6rem);
+  border: 1px solid #b77657;
+  background: transparent;
+}
+.photo-albums button[aria-pressed="true"] {
+  background: #9f2921;
+  color: #fff4db;
+  border-color: #9f2921;
+}
