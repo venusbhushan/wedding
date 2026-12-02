@@ -191,3 +191,28 @@
 @media (prefers-reduced-motion: reduce) {
  .portrait-cover-next span { transition: none; }
 }
+
+.reception-note {
+ display: grid;
+ grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr));
+ align-items: end;
+ gap: 1.25rem 3rem;
+ padding: clamp(2rem, 6vw, 5rem) clamp(1.25rem, 8vw, 8rem);
+ background: #f4e5c5;
+ color: var(--red);
+ border-bottom: 1px solid var(--red);
+}
+.reception-note h2 {
+ margin-top: .35rem;
+ font: 500 clamp(2.8rem, 6vw, 6rem)/1 var(--display);
+ letter-spacing: -.045em;
+}
+.reception-note address { font-style: normal; }
+.reception-note a {
+ display: inline-flex;
+ align-items: center;
+ gap: .7rem;
+ min-height: 44px;
+ margin-top: .4rem;
+ text-underline-offset: .25em;
+}
